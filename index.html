@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nishonni bos</title>
+<style>
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+margin: 0;
+overflow: hidden;
+background: linear-gradient(135deg, #1e3c72, #2a5298);
+font-family: Arial, sans-serif;
+color: #fff;
+user-select: none;
+-webkit-user-select: none;
+touch-action: manipulation;
+}
+#hud {
+position: fixed;
+top: 0; left: 0; right: 0;
+display: flex;
+justify-content: space-around;
+padding: 14px;
+padding-top: calc(14px + env(safe-area-inset-top, 0px));
+font-size: 1.2rem;
+background: rgba(0, 0, 0, 0.25);
+z-index: 5;
+}
+#hud b { font-size: 1.7rem; }
+#field { position: absolute; inset: 0; }
+.target, .trap {
+position: absolute;
+width: 70px; height: 70px;
+border-radius: 50%;
+cursor: pointer;
+animation: appear 0.15s ease-out;
+}
+.target {
+background: radial-gradient(circle, #fff 0 12%, #e63946 13% 38%, #fff 39% 56%, #e63946 57% 100%);
+box-shadow: 0 0 20px rgba(255, 80, 80, 0.8);
+}
+.trap {
+background: radial-gradient(circle at 35% 35%, #555, #111 70%);
+box-shadow: 0 0 20px rgba(0, 0, 0, 0.9);
+display: flex;
+align-items: center;
+justify-content: center;
+font-size: 2rem;
+}
+@keyframes appear { from { transform: scale(0); } to { transform: scale(1); } }
+.plus {
+position: absolute;
+font-size: 1.6rem;
+font-weight: bold;
+color: #ffb400;
+pointer-events: none;
+animation: floatUp 0.6s ease-out forwards;
+}
+@keyframes floatUp { to { transform: translateY(-50px); opacity: 0; } }
+#overlay {
+position: fixed;
+inset: 0;
+background: rgba(10, 20, 50, 0.92);
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: center;
+text-align: center;
+z-index: 10;
+padding: 20px;
+}
+#overlay h1 { font-size: 2.4rem; margin: 0 0 10px; }
+#overlay p { font-size: 1.3rem; margin: 6px 0; }
+button {
+margin-top: 24px;
+font-size: 1.8rem;
+padding: 18px 50px;
+border: none;
+border-radius: 50px;
+background: #ffb400;
+color: #222;
+cursor: pointer;
+box-shadow: 0 8px 0 #c98a00;
+transition: transform 0.1s, box-shadow 0.1s;
+}
+button:active { transform: translateY(6px); box-shadow: 0 2px 0 #c98a00; }
+</style>
+</head>
+<body>
+<div id="hud">
+<div>Ball: <b id="score">0</b></div>
+<div>Vaqt: <b id="time">30</b></div>
+<div>Rekord: <b id="best">0</b></div>
+</div>
+<div id="field"></div>
+<div id="overlay">
+<h1 id="title">Nishonni bos!</h1>
+<p id="info">30 soniya ichida qizil nishonlarni bos. Qora bombaga tegma!</p>
+<button id="startBtn">Boshlash</button>
+</div>
+<script>
+const GAME_TIME = 30;
+const TRAP_CHANCE = 0.3; // bomba chiqish ehtimoli (0.3 = 30%)
+const field = document.getElementById("field");
+const scoreEl = document.getElementById("score");
+const timeEl = document.getElementById("time");
+const bestEl = document.getElementById("best");
+const overlay = document.getElementById("overlay");
+const titleEl = document.getElementById("title");
+const infoEl = document.getElementById("info");
+const startBtn = document.getElementById("startBtn");
+
+let score = 0, timeLeft = GAME_TIME, best = 0;
+let timerId = null, moveId = null, playing = false;
+
+try { best = Number(localStorage.getItem("nishonRekord")) || 0; } catch (e) {}
+bestEl.textContent = best;
+
+function spawn() {
+field.innerHTML = "";
+if (!playing) return;
+const size = 70, topSpace = 90;
+const x = Math.random() * (window.innerWidth - size);
+const y = topSpace + Math.random() * (window.innerHeight - size - topSpace);
+const isTrap = Math.random() < TRAP_CHANCE;
+
+const t = document.createElement("div");
+t.className = isTrap ? "trap" : "target";
+if (isTrap) t.textContent = "💣";
+t.style.left = x + "px";
+t.style.top = y + "px";
+
+t.addEventListener("pointerdown", function (e) {
+e.preventDefault();
+if (!playing) return;
+if (isTrap) {
+endGame(true);
+return;
+}
+score++;
+scoreEl.textContent = score;
+showPlus(x, y);
+spawn();
+resetMoveTimer();
+});
+field.appendChild(t);
+}
+
+function showPlus(x, y) {
+const p = document.createElement("div");
+p.className = "plus";
+p.textContent = "+1";
+p.style.left = (x + 20) + "px";
+p.style.top = y + "px";
+document.body.appendChild(p);
+setTimeout(function () { p.remove(); }, 600);
+}
+
+// Hech narsa bosilmasa, 1.2 soniyadan keyin yangi nishon yoki bomba chiqadi
+function resetMoveTimer() {
+clearInterval(moveId);
+moveId = setInterval(spawn, 1200);
+}
+
+function startGame() {
+score = 0;
+timeLeft = GAME_TIME;
+playing = true;
+scoreEl.textContent = 0;
+timeEl.textContent = GAME_TIME;
+overlay.style.display = "none";
+spawn();
+resetMoveTimer();
+clearInterval(timerId);
+timerId = setInterval(function () {
+timeLeft--;
+timeEl.textContent = timeLeft;
+if (timeLeft <= 0) endGame(false);
+}, 1000);
+}
+
+function endGame(hitTrap) {
+playing = false;
+clearInterval(timerId);
+clearInterval(moveId);
+field.innerHTML = "";
+let message = "Natija: " + score + " ball.";
+if (score > best) {
+best = score;
+try { localStorage.setItem("nishonRekord", best); } catch (e) {}
+bestEl.textContent = best;
+message += " Yangi rekord!";
+} else {
+message += " Rekord: " + best + ".";
+}
+titleEl.textContent = hitTrap ? "💥 Bomba portladi!" : "Vaqt tugadi!";
+infoEl.textContent = message;
+startBtn.textContent = "Qayta o'ynash";
+overlay.style.display = "flex";
+}
+
+startBtn.addEventListener("click", startGame);
+</script>
+</body>
+</html>
